@@ -1,0 +1,27 @@
+{
+  "name": "LeaderboardEntry",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "Player email"
+    },
+    "score": {
+      "type": "number",
+      "description": "Final score"
+    },
+    "scenario": {
+      "type": "string",
+      "description": "Scenario genre chosen"
+    },
+    "survived": {
+      "type": "boolean",
+      "description": "Whether the player survived"
+    }
+  },
+  "required": [
+    "email",
+    "score",
+    "scenario"
+  ]
+}
