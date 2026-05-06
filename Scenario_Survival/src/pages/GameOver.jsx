@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useLanguage } from '@/lib/LanguageContext';
 import scenarios from '@/lib/scenarioData';
@@ -7,14 +7,54 @@ import Navbar from '@/components/Navbar';
 import { Button } from '@/components/ui/button';
 import { Home, RotateCcw, Trophy } from 'lucide-react';
 
+// 1. Import your Firebase tools
+import { db, auth } from '@/lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+
 export default function GameOver() {
   const { t } = useLanguage();
   const urlParams = new URLSearchParams(window.location.search);
   const scenarioKey = urlParams.get('scenario') || 'forest';
   const score = parseInt(urlParams.get('score') || '0');
+  const navigate = useNavigate();
   const survived = urlParams.get('survived') === 'true';
   const scenario = scenarios[scenarioKey];
   const nameKey = scenarioKey === 'iceAge' ? 'iceAge' : scenarioKey;
+
+  // 2. Track if we've already saved the score to prevent duplicates
+  const [isSaved, setIsSaved] = useState(false);
+
+  // 3. Automatically save the score when the page loads
+  useEffect(() => {
+    const saveScore = async () => {
+      // If we haven't saved yet, and we have a user (from your AuthContext)
+      if (!isSaved && auth.currentUser) {
+        try {
+          const response = await fetch('/api/scores/', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              email: auth.currentUser.email,
+              score: score,
+              scenario: scenarioKey,
+              survived: survived
+            })
+          });
+
+          if (response.ok) {
+            setIsSaved(true);
+            console.log("Score saved to Django!");
+          }
+        } catch (error) {
+          console.error("Error saving score: ", error);
+        }
+      }
+    };
+
+    saveScore();
+  }, [isSaved, score, scenarioKey, survived]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -26,55 +66,53 @@ export default function GameOver() {
 
       <div className="relative z-10 max-w-lg mx-auto px-4 py-16 text-center">
         <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6 }}>
-          <h1 className="font-display text-2xl text-foreground tracking-wide mb-4">{t('scenarioSurvival')}</h1>
-
-          <div className="inline-block px-6 py-2 rounded-full bg-secondary border border-border mb-8">
-            <span className="font-display text-sm text-primary tracking-widest uppercase">{t(nameKey)}</span>
+          <div className="inline-flex items-center justify-center w-24 h-24 mb-6 rounded-full bg-primary/20 text-primary border-4 border-primary/30 text-4xl">
+            {survived ? '🏆' : '💀'}
           </div>
+          
+          <h1 className="font-display text-4xl font-black text-foreground tracking-wider mb-2">
+            {t(nameKey).toUpperCase()}
+          </h1>
+          
+          <p className="text-muted-foreground font-body mb-8">{t('finalScore')}</p>
+          <p className="font-display text-5xl font-black text-foreground mb-4">{score}</p>
 
-          <div className="mb-6">
-            <img src={scenario?.image} alt={t(nameKey)} className="w-48 h-48 rounded-2xl object-cover mx-auto border-2 border-border" />
-          </div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <p className="font-body text-lg text-muted-foreground mb-2">{t('finalScore')}</p>
-            <p className="font-display text-5xl font-black text-foreground mb-4">{score}</p>
-
-            <p className={`font-display text-2xl font-bold mb-8 ${survived ? 'text-primary' : 'text-destructive'}`}>
-              {survived ? t('youSurvived') : t('youDied')}
-            </p>
-          </motion.div>
-
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link to={`/play?scenario=${scenarioKey}`}>
-              <Button size="lg" className="font-display gap-2 w-full sm:w-auto">
-                <RotateCcw className="h-4 w-4" /> {survived ? t('playAgain') : t('tryAgain')}
-              </Button>
-            </Link>
-            <Link to="/select">
-              <Button size="lg" variant="outline" className="font-display gap-2 w-full sm:w-auto">
-                {t('chooseScenario')}
-              </Button>
-            </Link>
-          </div>
-
-          <div className="flex justify-center gap-4 mt-8">
-            <Link to="/">
-              <Button variant="ghost" size="sm" className="font-body gap-2 text-muted-foreground">
-                <Home className="h-4 w-4" /> {t('home')}
-              </Button>
-            </Link>
-            <Link to="/leaderboard">
-              <Button variant="ghost" size="sm" className="font-body gap-2 text-muted-foreground">
-                <Trophy className="h-4 w-4" /> {t('leaderboard')}
-              </Button>
-            </Link>
-          </div>
+          <p className={`font-display text-2xl font-bold mb-8 ${survived ? 'text-primary' : 'text-destructive'}`}>
+            {survived ? t('youSurvived') : t('youDied')}
+          </p>
         </motion.div>
+
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Button 
+            size="lg" 
+            className="font-display gap-2 w-full sm:w-auto"
+            onClick={() => window.location.href = `/play?scenario=${scenarioKey}`}
+          >
+            <RotateCcw className="h-4 w-4" /> {survived ? t('playAgain') : t('tryAgain')}
+          </Button>
+          
+          <Button 
+            size="lg" 
+            variant="outline" 
+            className="font-display gap-2 w-full sm:w-auto"
+            onClick={() => window.location.href = '/select'}
+          >
+            {t('chooseScenario')}
+          </Button>
+        </div>
+
+        <div className="flex justify-center gap-4 mt-8">
+          <Link to="/">
+            <Button variant="ghost" size="sm" className="font-body gap-2 text-muted-foreground">
+              <Home className="h-4 w-4" /> {t('home')}
+            </Button>
+          </Link>
+          <Link to="/leaderboard">
+            <Button variant="ghost" size="sm" className="font-body gap-2 text-muted-foreground">
+              <Trophy className="h-4 w-4" /> {t('leaderboard')}
+            </Button>
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLanguage } from '@/lib/LanguageContext';
-import { base44 } from '@/api/base44Client';
 import scenarios from '@/lib/scenarioData';
 import Navbar from '@/components/Navbar';
 import ChoiceButton from '@/components/game/ChoiceButton';
@@ -47,16 +46,8 @@ export default function GamePlay() {
     setChosenIndex(null);
   };
 
-  const handleFinish = async () => {
-    const user = await base44.auth.me().catch(() => null);
-    if (user) {
-      await base44.entities.LeaderboardEntry.create({
-        email: user.email,
-        score: score,
-        scenario: scenarioKey,
-        survived: !!survived
-      });
-    }
+  const handleFinish = () => {
+    // Just pass the data through the URL so GameOver.jsx can read it and save it to Django!
     navigate(`/gameover?scenario=${scenarioKey}&score=${score}&survived=${survived ? 'true' : 'false'}`);
   };
 
