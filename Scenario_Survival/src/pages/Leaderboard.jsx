@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { db } from '@/lib/firebase';
-import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { useLanguage } from '@/lib/LanguageContext';
+import { useAuth } from '@/lib/AuthContext'; // 1. Added Auth Context
 import Navbar from '@/components/Navbar';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Trophy, Crown } from 'lucide-react';
+import { ArrowLeft, Trophy, Crown, Trash2 } from 'lucide-react'; // Added Trash2 icon
 import { motion } from 'framer-motion';
+
+// Removed unused Firebase imports since Django handles it now!
 
 const scenarioEmoji = {
   forest: '🌲', zombie: '🧟', iceAge: '🧊',
@@ -16,11 +17,12 @@ const scenarioEmoji = {
 
 export default function Leaderboard() {
   const { t } = useLanguage();
+  const { user } = useAuth(); // 2. Grab the logged-in user
 
-  const { data: entries, isLoading } = useQuery({
+  // 3. Added 'refetch' so we can force the leaderboard to update after a delete
+  const { data: entries, isLoading, refetch } = useQuery({
     queryKey: ['leaderboard'],
     queryFn: async () => {
-      // Calling your new Django API!
       const response = await fetch('/api/scores/');
       if (!response.ok) {
         throw new Error('Network response was not ok');
@@ -29,6 +31,27 @@ export default function Leaderboard() {
     },
     initialData: [],
   });
+
+  // 4. The Delete Function
+  const handleDeleteScore = async (scoreId) => {
+    if (!window.confirm("Are you sure you want to delete your high score?")) return;
+
+    try {
+      const response = await fetch(`/api/scores/${scoreId}/`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        // Tell React Query to fetch the updated list from Django!
+        refetch();
+      } else {
+        console.error("Failed to delete the score.");
+        alert("Failed to delete score.");
+      }
+    } catch (error) {
+      console.error("Error deleting score:", error);
+    }
+  };
 
   // Get highest score per email
   const bestScores = {};
@@ -81,11 +104,12 @@ export default function Leaderboard() {
                   ${i === 0 ? 'bg-primary/10 border border-primary/30' : 'bg-card border border-border'}
                   ${i < 3 ? 'shadow-lg' : ''}`}
               >
+                {/* Adjusted column spans to maintain the 12-column grid while making room for the button */}
                 <div className="col-span-1 flex justify-center">{rankIcon(i)}</div>
-                <div className="col-span-5 text-sm text-foreground truncate">{entry.email}</div>
-                <div className="col-span-3 flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="col-span-4 text-sm text-foreground truncate">{entry.email}</div>
+                <div className="col-span-2 flex items-center gap-2 text-sm text-muted-foreground">
                   <span>{scenarioEmoji[entry.scenario] || '🎮'}</span>
-                  <span className="capitalize">{entry.scenario === 'iceAge' ? 'Ice Age' : entry.scenario}</span>
+                  <span className="capitalize hidden sm:inline">{entry.scenario === 'iceAge' ? 'Ice Age' : entry.scenario}</span>
                 </div>
                 <div className="col-span-2 text-right font-display font-bold text-primary">{entry.score}</div>
                 <div className="col-span-1 text-center">
@@ -95,6 +119,22 @@ export default function Leaderboard() {
                     <span className="text-destructive text-sm">✗</span>
                   )}
                 </div>
+                
+                {/* 5. The Conditional Delete Button */}
+                <div className="col-span-2 flex justify-end">
+                  {user && user.email === entry.email && (
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:bg-destructive/20 hover:text-destructive"
+                      onClick={() => handleDeleteScore(entry.id)}
+                      title="Delete your score"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+
               </motion.div>
             ))}
           </div>

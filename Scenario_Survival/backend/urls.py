@@ -17,9 +17,10 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path
-from leaderboard.views import ScoreListCreate
+from leaderboard.views import ScoreListCreate, ScoreDetail
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/scores/', ScoreListCreate.as_view(), name='score-list'),
+    path('api/scores/<int:pk>/', ScoreDetail.as_view(), name='score-detail'),
 ]
