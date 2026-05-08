@@ -91,3 +91,5 @@ STATICFILES_DIRS = [
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 CORS_ALLOW_ALL_ORIGINS = True
+# Allow Firebase Google login popups to communicate with the main window
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin-allow-popups'
